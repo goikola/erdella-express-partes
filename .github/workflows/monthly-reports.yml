@@ -1,0 +1,52 @@
+name: Enviar partes mensuales
+
+on:
+  schedule:
+    - cron: "15 6 1-12 * *"
+  workflow_dispatch:
+    inputs:
+      test_mail:
+        description: "Enviar un Excel ficticio para probar el correo"
+        required: false
+        type: boolean
+        default: false
+      force_send:
+        description: "Enviar ahora aunque hoy no sea el segundo día laborable"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monthly-reports
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Crear y enviar los Excel
+        run: pnpm run send-monthly
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_TO: distribucion@erdellaexpress.com
+          FORCE_SEND: ${{ inputs.force_send || 'false' }}
+          TEST_MAIL: ${{ inputs.test_mail || 'false' }}
+          ADDITIONAL_HOLIDAYS: ${{ vars.ADDITIONAL_HOLIDAYS }}

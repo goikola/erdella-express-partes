@@ -17,7 +17,7 @@
   };
   const LOGIN = { user: "express", password: "3000" };
   const ADMIN = { user: "etor", password: "1974" };
-  const MONTHLY_RECIPIENT = "distribucion@erdellaexpres.com";
+  const MONTHLY_RECIPIENT = "distribucion@erdellaexpress.com";
   const MULTI_CENTER = "Varios centros";
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyBjT_49FR1Fxq6kuph4n8L2SGje1WxYxJs",

@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import ExcelJS from "exceljs";
+import { expressWorkbookBuffer, previousMonth, secondWorkingDay } from "./send-monthly-reports.mjs";
+
+assert.equal(secondWorkingDay(2026, 12), "2026-12-02");
+assert.equal(previousMonth(2026, 12), "2026-11");
+const content = await expressWorkbookBuffer([{
+  date: "2026-11-30", worker: "PRUEBA", vehicle: "0000AAA", center: "Bilbondo",
+  morningStart: "07:00", morningEnd: "10:00", startKm: 100, endKm: 130
+}]);
+const workbook = new ExcelJS.Workbook();
+await workbook.xlsx.load(content);
+const sheet = workbook.getWorksheet("Erdella Express");
+assert.equal(sheet.getCell("B2").value, "PRUEBA");
+assert.equal(sheet.getCell("E2").value, "Bilbondo");
+console.log("Informe mensual de Express comprobado correctamente.");

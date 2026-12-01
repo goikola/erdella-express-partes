@@ -1,10 +1,10 @@
-const CACHE = "erdella-express-v8";
+const CACHE = "erdella-express-v9";
 const FIREBASE_ASSETS = [
   "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js",
   "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js",
   "https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"
 ];
-const ASSETS = ["./?v=8", "index.html", "styles.css?v=6", "data.js?v=6", "xlsx-export.js?v=6", "app.js?v=8", "manifest.webmanifest?v=8", "icon.svg", "icon-192.png", "icon-512.png", ...FIREBASE_ASSETS];
+const ASSETS = ["./?v=8", "index.html", "styles.css?v=6", "data.js?v=6", "xlsx-export.js?v=6", "app.js?v=9", "manifest.webmanifest?v=8", "icon.svg", "icon-192.png", "icon-512.png", ...FIREBASE_ASSETS];
 self.addEventListener("install", event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener("activate", event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE && /^erdella-express-v\d+$/.test(key)).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", event => {
