@@ -1,0 +1,55 @@
+name: Mantener activos los envíos mensuales
+
+on:
+  schedule:
+    - cron: "27 4 * * 2"
+  workflow_dispatch:
+    inputs:
+      verify_write:
+        description: "Verificar con una actualización del archivo de mantenimiento, sin enviar correo"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monthly-reports-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    if: ${{ vars.MONTHLY_REPORTS_ENABLED == 'true' && github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Conservar actividad en el repositorio
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          VERIFY_WRITE: ${{ inputs.verify_write && 'true' || 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          limit_days=30
+          branch_encoded=$(jq -rn --arg name "$DEFAULT_BRANCH" '$name | @uri')
+          last_commit=$(gh api "repos/$GH_REPO/commits/$branch_encoded" --jq '.commit.committer.date')
+          last_epoch=$(date -u -d "$last_commit" +%s)
+          now_epoch=$(date -u +%s)
+          if [[ "$VERIFY_WRITE" != true ]] && (( now_epoch - last_epoch < limit_days * 86400 )); then
+            echo "El repositorio tiene actividad reciente; no es necesario actualizarlo."
+            exit 0
+          fi
+
+          path=.github/monthly-reports-keepalive.txt
+          endpoint="repos/$GH_REPO/contents/$path"
+          sha=$(gh api "$endpoint?ref=$branch_encoded" --jq '.sha')
+          content=$(printf 'Última comprobación de actividad: %s\n' "$(date -u +%FT%TZ)" | base64 -w0)
+
+          jq -n --arg branch "$DEFAULT_BRANCH" --arg sha "$sha" --arg content "$content" \
+            '{message:"Mantener activos los envíos mensuales",branch:$branch,sha:$sha,content:$content}' |
+            gh api --method PUT "$endpoint" --input - --jq '.commit.sha'
