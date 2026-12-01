@@ -1,6 +1,6 @@
 import admin from "firebase-admin";
 import Holidays from "date-holidays";
-import nodemailer from "nodemailer";
+import { connectReportMail } from "./graph-mail.mjs";
 import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
@@ -56,9 +56,6 @@ export async function expressWorkbookBuffer(records) {
 
 async function main() {
   const test = process.env.TEST_MAIL === "true";
-  const required = ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM", "MAIL_TO"];
-  if (!test) required.push("FIREBASE_SERVICE_ACCOUNT");
-  for (const name of required) if (!process.env[name]) throw new Error(`Falta el secreto ${name}.`);
   const now = dateParts();
   const today = `${now.year}-${now.month}-${now.day}`;
   const scheduledDay = secondWorkingDay(Number(now.year), Number(now.month));
@@ -69,13 +66,10 @@ async function main() {
   }
 
   const period = previousMonth(Number(now.year), Number(now.month));
-  const transport = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 465),
-    secure: Number(process.env.SMTP_PORT || 465) === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
-  });
-  await transport.verify();
+  for (const name of test ? ["MAIL_FROM", "MAIL_TO"] : ["MAIL_FROM", "MAIL_TO", "FIREBASE_SERVICE_ACCOUNT"]) {
+    if (!process.env[name]) throw new Error(`Falta configurar ${name}.`);
+  }
+  const transport = await connectReportMail();
   if (test) {
     const info = await transport.sendMail({
       from: process.env.MAIL_FROM, to: process.env.MAIL_TO,
