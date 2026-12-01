@@ -1,12 +1,10 @@
-import admin from "firebase-admin";
 import Holidays from "date-holidays";
-import { connectReportMail } from "./graph-mail.mjs";
+import { connectPartesMail, connectReportDatabase } from "./monthly-report-access.mjs";
 import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 
 const ZONE = "Europe/Madrid";
-const DATABASE_URL = "https://partes-trabajo-erdella-default-rtdb.europe-west1.firebasedatabase.app";
 
 function dateParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -56,20 +54,20 @@ export async function expressWorkbookBuffer(records) {
 
 async function main() {
   const test = process.env.TEST_MAIL === "true";
+  const check = process.env.CHECK_ONLY === "true";
+  if (check && test) throw new Error("Selecciona solo un modo de prueba.");
   const now = dateParts();
   const today = `${now.year}-${now.month}-${now.day}`;
   const scheduledDay = secondWorkingDay(Number(now.year), Number(now.month));
   const forced = process.env.FORCE_SEND === "true";
-  if (!test && !forced && today !== scheduledDay) {
+  if (!test && !check && !forced && today !== scheduledDay) {
     console.log(`Hoy ${today} no es el día de envío (${scheduledDay}).`);
     return;
   }
 
   const period = previousMonth(Number(now.year), Number(now.month));
-  for (const name of test ? ["MAIL_FROM", "MAIL_TO"] : ["MAIL_FROM", "MAIL_TO", "FIREBASE_SERVICE_ACCOUNT"]) {
-    if (!process.env[name]) throw new Error(`Falta configurar ${name}.`);
-  }
-  const transport = await connectReportMail();
+  const database = await connectReportDatabase();
+  const transport = await connectPartesMail(database, "express");
   if (test) {
     const info = await transport.sendMail({
       from: process.env.MAIL_FROM, to: process.env.MAIL_TO,
@@ -81,16 +79,16 @@ async function main() {
     console.log("El servidor de correo aceptó el mensaje de prueba.");
     return;
   }
-  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-  if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(serviceAccount), databaseURL: DATABASE_URL });
-  const database = admin.database();
-  const snapshot = await database.ref("expressDevices").once("value");
-  const devices = snapshot.val() || {};
+  const devices = await database.read("expressDevices") || {};
+  if (check) {
+    console.log("Comprobación de acceso a los partes y al buzón correcta. No se envió ningún correo.");
+    return;
+  }
 
   let sent = 0;
   for (const [uid, device] of Object.entries(devices)) {
-    const markerRef = database.ref(`monthlyExportsExpress/${period}/${uid}`);
-    if (!forced && (await markerRef.once("value")).exists()) continue;
+    const markerPath = `monthlyExportsExpress/${period}/${uid}`;
+    if (await database.read(markerPath)) continue;
     const records = Object.values(device.records || {})
       .filter(record => String(record.date || "").startsWith(period))
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.startTime).localeCompare(String(b.startTime)));
@@ -106,7 +104,7 @@ async function main() {
       text: `Se adjunta el Excel completo de ${period} correspondiente al dispositivo de ${deviceName}.\n\nRegistros incluidos: ${records.length}.`,
       attachments: [{ filename: fileName, content }]
     });
-    await markerRef.set({ sentAt: admin.database.ServerValue.TIMESTAMP, records: records.length, messageId: info.messageId || "" });
+    await database.write(markerPath, { sentAt: { ".sv": "timestamp" }, records: records.length, messageId: info.messageId || "" });
     sent++;
   }
   console.log(`Envíos completados: ${sent}. Periodo: ${period}.`);

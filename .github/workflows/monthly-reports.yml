@@ -5,6 +5,11 @@ on:
     - cron: "15 6 1-12 * *"
   workflow_dispatch:
     inputs:
+      check_only:
+        description: "Comprobar el acceso a los partes y al buzón sin enviar correo"
+        required: false
+        type: boolean
+        default: false
       test_mail:
         description: "Enviar un Excel ficticio para probar el correo"
         required: false
@@ -18,7 +23,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: monthly-reports
@@ -26,6 +30,7 @@ concurrency:
 
 jobs:
   send:
+    if: ${{ vars.MONTHLY_REPORTS_ENABLED == 'true' || inputs.check_only || inputs.test_mail }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,11 +46,15 @@ jobs:
       - name: Crear y enviar los Excel
         run: pnpm run send-monthly
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_REPORT_UID: ${{ vars.FIREBASE_REPORT_UID }}
+          FIREBASE_REPORT_REFRESH_TOKEN: ${{ secrets.FIREBASE_REPORT_REFRESH_TOKEN }}
+          REPORT_MAIL_CACHE_KEY: ${{ secrets.REPORT_MAIL_CACHE_KEY }}
+          REPORT_MAIL_BOOTSTRAP_TOKEN: ${{ secrets.REPORT_MAIL_BOOTSTRAP_TOKEN }}
           AZURE_CLIENT_ID: 45774c2c-8299-4af7-8196-1909ddd827fc
           AZURE_TENANT_ID: 8cc4bdd7-45df-47b1-a405-6ec3bb5ecb74
           MAIL_FROM: partes@transporteserdella.com
           MAIL_TO: distribucion@erdellaexpress.com
           FORCE_SEND: ${{ inputs.force_send || 'false' }}
           TEST_MAIL: ${{ inputs.test_mail || 'false' }}
+          CHECK_ONLY: ${{ inputs.check_only || 'false' }}
           ADDITIONAL_HOLIDAYS: ${{ vars.ADDITIONAL_HOLIDAYS }}
