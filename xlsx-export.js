@@ -104,9 +104,11 @@
     return Number.isFinite(number) ? `<c r="${reference}" s="${style}"><v>${number}</v></c>` : textCell(reference, "", style);
   }
 
-  function build(records, minutesBetween) {
+  const durationFormat = '[<0.416666666666666]"00"[h]:mm;[<4.16666666666666]"0"[h]:mm;[h]:mm';
+
+  function build(records, minutesBetween, { durationAsHours = false } = {}) {
     const headers = [
-      "FECHA", "TRABAJADOR", "LÍNEA", "MATRÍCULA", "CENTRO", "HORA INICIO", "HORA FIN", "MINUTOS",
+      "FECHA", "TRABAJADOR", "LÍNEA", "MATRÍCULA", "CENTRO", "HORA INICIO", "HORA FIN", durationAsHours ? "DURACIÓN" : "MINUTOS",
       "KM INICIALES", "KM FINALES", "KM REALIZADOS", "PEDIDOS ONLINE", "PEDIDOS CAJA", "PEDIDOS ESPECIALES",
       "PEDIDOS TOTAL", "REPOSTADO", "KM AL REPOSTAR", "LITROS", "OBSERVACIONES"
     ];
@@ -148,6 +150,7 @@
         const row = index + 2;
         const cells = values.map((value, cellIndex) => {
           const ref = `${columnName(cellIndex + 1)}${row}`;
+          if (durationAsHours && cellIndex === 7) return numberCell(ref, value / 1440, 2);
           return numericColumns.has(cellIndex + 1) ? numberCell(ref, value) : textCell(ref, value);
         }).join("");
         return `<row r="${row}">${cells}</row>`;
@@ -156,7 +159,9 @@
     const lastRow = Math.max(1, rowData.length + 1);
     const worksheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="2" width="34" customWidth="1"/><col min="3" max="3" width="12" customWidth="1"/><col min="4" max="5" width="21" customWidth="1"/><col min="6" max="18" width="17" customWidth="1"/><col min="19" max="19" width="40" customWidth="1"/></cols><sheetData><row r="1" ht="32" customHeight="1">${headerCells}</row>${rows}</sheetData><autoFilter ref="A1:S${lastRow}"/></worksheet>`;
-    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="10"/><name val="Aptos"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF006B61"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const durationNumberFormat = durationAsHours ? `<numFmts count="1"><numFmt numFmtId="164" formatCode="${xml(durationFormat)}"/></numFmts>` : "";
+    const durationStyle = durationAsHours ? '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' : "";
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${durationNumberFormat}<fonts count="2"><font><sz val="11"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="10"/><name val="Aptos"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF006B61"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${durationAsHours ? 3 : 2}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>${durationStyle}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
     const files = [
       { name: "[Content_Types].xml", data: `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
       { name: "_rels/.rels", data: `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },

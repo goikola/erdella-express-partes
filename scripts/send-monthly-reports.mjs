@@ -48,7 +48,7 @@ export async function expressWorkbookBuffer(records) {
   const window = {};
   const script = await readFile(new URL("../xlsx-export.js", import.meta.url), "utf8");
   runInNewContext(script, { window, Blob, TextEncoder });
-  const blob = window.ExpressXlsx.build(records, (start, end) => minutesBetween(start, end) || 0);
+  const blob = window.ExpressXlsx.build(records, (start, end) => minutesBetween(start, end) || 0, { durationAsHours: true });
   return Buffer.from(await blob.arrayBuffer());
 }
 

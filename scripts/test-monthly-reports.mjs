@@ -11,6 +11,9 @@ const content = await expressWorkbookBuffer([{
 const workbook = new ExcelJS.Workbook();
 await workbook.xlsx.load(content);
 const sheet = workbook.getWorksheet("Erdella Express");
+assert.equal(sheet.getCell("H1").value, "DURACIÓN");
+assert.equal(sheet.getCell("H2").numFmt, '[<0.416666666666666]"00"[h]:mm;[<4.16666666666666]"0"[h]:mm;[h]:mm');
+assert.equal(sheet.getCell("H2").value.getTime() - Date.UTC(1899, 11, 30), 180 * 60_000);
 assert.equal(sheet.getCell("B2").value, "PRUEBA");
 assert.equal(sheet.getCell("E2").value, "Bilbondo");
 console.log("Informe mensual de Express comprobado correctamente.");
